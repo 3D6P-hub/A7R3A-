@@ -3,85 +3,114 @@
 **English** | [简体中文](README.md)
 
 Standalone USB Service Mode (`Senser`) and BootROM rescue toolkit for the Sony
-A7R3 (`ILCE-7RM3`) and A7R3A (`ILCE-7RM3A`), covering preflight diagnostics, eMMC
-layout and SDM2 inspection, guarded Backup property reads/writes, two-pass
-BootROM extraction, two-pass full raw eMMC backup, offline verification, and
-Pico-injection rescue — **the service-mode route needs no Pico injector**.
+A7R3 (`ILCE-7RM3`) and A7R3A (`ILCE-7RM3A`). This repo = **the upstream A7R3
+toolkit** (service mode + two-stage bare-metal fastboot) **plus this repo's
+A7R3A field-rescue development** (CLI rescue transport, rescue runbook, root-cause
+analysis and partition restore).
 
 **Model / firmware validation matrix**:
-- Service mode (`linux/`): upstream-validated on **A7R3 v3.10 (`37113_08.2019110603`)**.
-- Rescue (`fastboot/`): upstream brick→rescue closed loop on **A7R3 v3.10**; this
-  repo additionally field-rescued an **A7R3A fw1.00 (`37161_01.2021032401`)**
-  (including root-causing and restoring service-miswritten n2/n4), see the
-  [rescue runbook](fastboot/docs/rescue-runbook.en.md). **Service mode on
-  A7R3A / non-v3.10 is unvalidated.**
 
-**Rescue route**: `fastboot/` adds Pico BootROM serial injection → bare-metal
-stage1/stage2 fastboot for partition readback and restore, validated on a real
-ILCE-7RM3 v3.10 including a brick → rescue closed loop
-([English](fastboot/README.en.md) · [简体中文](fastboot/README.md)).
-Also includes a **CLI (AdbWinApi) rescue transport**
-[`fastboot/host/cli_rescue.py`](fastboot/host/cli_rescue.py) (fallback when pyusb
-bulk stalls on some Windows hosts) and a field-verified
-[rescue runbook](fastboot/docs/rescue-runbook.en.md) (power-on window, charging
-bypass, wedge chunking, red lines, post-service verification).
-Development and validation rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+| Route | A7R3 v3.10 `37113_08.2019110603` | A7R3A fw1.00 `37161_01.2021032401` |
+|---|---|---|
+| Service mode `linux/` | ✅ upstream field-validated | ❌ unvalidated |
+| Rescue `fastboot/` (Pico inject) | ✅ upstream brick→rescue loop | ✅ **this repo field-rescued 2026-12-11** |
+| CLI rescue transport `cli_rescue.py` | applicable | ✅ used in this repo's field rescue |
 
-> Use only on cameras you own or are authorized to service. This project is not
-> affiliated with or endorsed by Sony.
-> Upstream and guiding-author credits: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
+> Use only on cameras you own or are authorized to service. Not affiliated with
+> or endorsed by Sony. Credits: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
+
+## This repo's development & field contribution (A7R3A fw1.00)
+
+On top of upstream, this repo adds and field-validates:
+
+- **[`fastboot/host/cli_rescue.py`](fastboot/host/cli_rescue.py)**: CLI (AdbWinApi)
+  rescue transport. On some Windows hosts pyusb/libusb bulk stalls (pipe error)
+  while the fastboot CLI works; this tool drives enter/stage2/chunked-fetch/flash/verify
+  entirely via CLI and refuses writes to boot0/boot1.
+- **[Rescue runbook](fastboot/docs/rescue-runbook.en.md)**
+  ([zh](fastboot/docs/rescue-runbook.md)): field-verified operational notes —
+  **power-on sampling window** (BootROM samples the carrier only at power-on; GP27
+  warm reset does not re-sample), **charging-mode bypass** (OFF+USB = 0994 bypasses
+  serial boot), **large-transfer wedge & chunking**, red lines, **post-service n2/n4 verification**.
+- **2026-12-10~11 A7R3A field rescue**:
+  - full chain Pico pp16 → BootROM inject → stage1 (`18d1:4ee0`) → stage2 → eMMC read/write/readback;
+  - measured injection params `--record-gap 0.0144 --reset-delay 0.5` (and `0.144` for large records), switch OFF→ON to align the power-on window;
+  - **root cause**: persistent boot loop (0x300E) was **service-miswritten n2 (raw TLV, not vfat) / n4 calibration**, not hardware/n11; restoring healthy n2/n4 booted immediately;
+  - **15 user partitions restored** (n1/2/3/4/5/6/7/10/12/13/15/16/17/18/23); boot0/1/table/n11 untouched;
+  - **retention test**: re-read formerly-corrupt regions after restore == backup (MATCH);
+  - corruption signatures: `0xAA/8A/AE/EA` alternation = bit-level; zeroed FAT/file headers = zero-fill; structured diffs ≠ corruption.
+- Decisive guidance from upstream author dino2048 (retry / carrier 0.144 / use CLI): see [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
 ## Layout
 
 ```text
 linux/
-  host/                     Terminal server/client, backup, BootROM, verify, driver tools
+  host/                     terminal server/client, backup, BootROM, verify, driver tools
   helpers/bootrom-reader/   ARM Linux read-only /dev/mem helper (0xffff0000-0xffff5fff)
-  vendor/pmca/              Vendored MIT Sony-PMCA-RE USB/Senser subset
-  win_driver/               Bundled wdi-simple.exe (LGPL-3.0) for temporary libusb-win32
-  examples/                 Verified A7R3 partition layout TSV (partitions.a7r3.sample.tsv)
-  tests/                    Offline unit & mock-camera tests
+  vendor/pmca/              bundled MIT Sony-PMCA-RE USB/Senser subset
+  win_driver/               bundled wdi-simple.exe (LGPL-3.0), temporary libusb-win32 binding
+  examples/                 validated A7R3 partition layout TSV
+  tests/                    offline unit + simulated-camera tests
 
 fastboot/
-  stage1/                   Bare-metal ARMv7-A USB transport + fastboot loader (6516 B)
+  stage1/                   bare-metal ARMv7-A USB transport + fastboot loader (6516 B)
   stage2/                   eMMC SDHCI + SDM2 + Darwin keepalive fastboot stage2 (7532 B)
-  host/                     USB bootstrap, fetch comparison, offline/online recovery helpers
+  host/                     USB bootstrap, readback compare, restore helpers + cli_rescue.py
   pico/                     RP2040 Pico serial injector (--boot0 / --self-proof) + firmware
-  prebuilt/                 ARM GCC 10.2.1 build pair, manifest.json, SHA256SUMS
+  prebuilt/                 ARM GCC 10.2.1 images, manifest.json, SHA256SUMS
+  docs/                     bringup/hardware/recovery/long-session + rescue-runbook
+
+ACKNOWLEDGEMENTS.md         upstream & guiding-author credits
 ```
 
 ## Prerequisites
 
-- Python 3.10+ with `pyusb` and `pycryptodomex` (`pip install -r requirements.txt`)
-- Camera USB Connection set to **Mass Storage** (`054C:0BFF`)
-- On Windows, `libusb-win32` (`libusb0`) bound to `054C:0BFF` and `054C:0336`
-  (managed via `python host/a7r3_win_driver.py status|install-msc|restore`)
-- At least 6 GiB free disk space for a two-pass full eMMC backup
+**Service-mode route (A7R3 v3.10, working camera)**:
+- Python 3.10+, `pyusb` + `pycryptodomex` (`pip install -r requirements.txt`)
+- Camera USB set to **Mass Storage** (`054C:0BFF`); Windows bind `libusb-win32`(libusb0) to `054C:0BFF`/`054C:0336`
+- ≥ 6 GiB free disk for two-pass full eMMC backup
 
-## Single-Session Workflow
+**Rescue route (A7R3/A7R3A, bricked camera)**:
+- RP2040 Pico + **pp16 push-pull firmware**; Multi wiring GP28→pad7(RX/carrier), GP27→pad9(RST), GND
+- Camera switch **ON** (boot loop); OFF+USB = charging mode bypasses serial boot
+- Camera USB-C→PC; Zadig **Android-GUID WinUSB** (`A7M4-Fastboot.cfg` preset)
+- Android platform-tools `fastboot` (CLI transport); pyusb optional (use cli_rescue when bulk stalls)
+- **Pre-service / healthy backups** (rescue writes only confirmed-corrupt partitions you back up)
 
-Run from `linux/`:
+## Service-mode single-session workflow (A7R3 v3.10)
 
 ```powershell
-# 1. Start one persistent session
+cd linux
 python -B .\host\a7r3_terminal_server.py --owner-authorized-exec --session-dir session\run-01 --idle-timeout 3600
-
-# 2. Submit structured actions on the same session via --request-file
-#    actions: preflight, emmc-info, sdm2-probe, backup-read, bootrom-dump,
-#             raw-backup (recommended mode: "filecontrol"), close
+# submit structured actions via --request-file:
+#   preflight, emmc-info, sdm2-probe, backup-read, bootrom-dump,
+#   raw-backup (mode: "filecontrol"), close
 ```
 
-On A7R3 v3.10, `mode: "filecontrol"` streams `/dev/nflasha`, `/dev/nflashaB0`,
-and `/dev/nflashaB1` directly over `FileControl READ (0xff01)` using
-length-delimited Senser framing (`a7r3_senser.py`) with zero camera-side writes
-and no `tmpfs` staging pressure.
+`mode:"filecontrol"` streams `/dev/nflasha`, `/dev/nflashaB0`, `/dev/nflashaB1` via
+length-delimited Senser frames (`FileControl READ 0xff01`), **zero camera-side writes**,
+no tmpfs staging. After `close` (`state=closed`, `terminal_closed=true`), power off,
+wait for access LED off, unplug USB, remove battery ~30 s.
 
-After submitting `close` and confirming `state=closed` and
-`terminal_closed=true`, switch the camera off, wait for the access lamp to turn
-off, unplug USB, and remove the battery for ~30 seconds to end the service
-session cleanly.
+## Rescue workflow (fastboot; A7R3 v3.10 upstream / A7R3A this repo)
 
-## Offline Verification
+```powershell
+cd fastboot
+# 1. inject stage1 (switch ON; retry + OFF->ON to align power-on window when intermittent)
+python -B pico\inject_payload.py --port COM3 --boot0 <backup>\nB0.bin `
+    --file prebuilt\stage1.bin --duration 18 --record-gap 0.0144 --reset-delay 0.5
+# 2. load stage2 via CLI (oem call reply timeout is expected; confirm via getvar)
+python -B host\cli_rescue.py --fastboot <path>\fastboot.exe stage2
+# 3. chunked read / verify / restore (write only confirmed-corrupt partitions)
+python -B host\cli_rescue.py --fastboot <path>\fastboot.exe fetch nflasha7 out.bin --size 8388608 --chunk 4096
+python -B host\cli_rescue.py --fastboot <path>\fastboot.exe verify nflasha7 <backup>\n7.bin out.bin
+python -B host\restore_rescue.py --backup-dir <backup> --image n7.bin --partitions nflasha7 --prepare-only --out-dir prep
+python -B host\cli_rescue.py --fastboot <path>\fastboot.exe flash nflasha7 prep\nflasha7.simg
+```
+
+See the [rescue runbook](fastboot/docs/rescue-runbook.en.md) for red lines; after a wedge, re-enter with a fresh inject and resume.
+
+## Offline verification
 
 ```powershell
 python -B .\host\a7r3_verify.py manifest --manifest <backup_dir>\manifest.json
@@ -90,97 +119,67 @@ python -B .\host\a7r3_verify.py slices --read1 <backup_dir>\nflasha.read1.bin --
 python -B .\host\a7r3_verify.py sdm2 --image <nflasha.read1.bin> --layout-out examples\partitions.a7r3.sample.tsv
 ```
 
-## Hardware Validation (Windows, ILCE-7RM3 v3.10 `37113_08.2019110603`)
+## Field validation
 
-- **Validated on Windows 10/11 + ILCE-7RM3 v3.10**:
-  - Single-session USB Service Mode (`054C:0BFF` -> `054C:0336`, length-delimited
-    Senser framing, `StopSenser` skipped on exit)
-  - Read-only `preflight` (`BusyBox v1.13.4`, `Linux 3.0.27_nl-rt106+`),
-    `emmc-info` (`nflasha`: `1,954,545,664` B; `nflashaB0`: `4,194,304` B;
-    `nflashaB1`: `4,194,304` B; `identity_available: false`), `sdm2-probe`
-    (little-endian 32-bit word SDM2 `642800.1`, 30 entries / 16 active user
-    partitions matching sysfs), and `backup-read` (`0x01070b2c`)
-  - Two-pass 24 KiB BootROM dump (`0xffff0000-0xffff5fff`, 6 pages × 2 passes,
-    `two_pass_match=true`, `helper_removed=true`, `SHA256SUMS` verified)
-  - Two-pass full raw eMMC backup via `mode="filecontrol"` (`nflasha`,
-    `nflashaB0`, `nflashaB1`, `1,962,934,272` B × 2 passes in `217.20 s`,
-    ~`18.0-18.2 MiB/s` on `nflasha`, all 6 saved-file hashes verified on host
-    disk, all 3 regions and all 16 logical partitions identical across passes)
-  - Offline verification (`a7r3_verify.py` `manifest`, `sums`, `slices`, `sdm2`)
-    and 20 offline unit tests + 24 server self-test checks
-- **Not validated / known boundaries**:
-  - `mode="tmpfs"` at `chunk_kib=8192` hit an `8364032 != 8388608` short chunk and
-    `umount EBUSY` on the 112 MiB RAM A7R3; use `mode="filecontrol"` on A7R3 v3.10
-  - `backup-write`, `a7r3_backup_files.py` live camera run, A7R3A, non-v3.10
-    firmware, and macOS/Linux hosts are not validated here.
-    Pico BootROM injection + bare-metal fastboot **have** been validated on a
-    real ILCE-7RM3 v3.10 (2026-11-29), including partition write/readback and a
-    brick->rescue closed loop; see `fastboot/README.md`.
-  - Raw eMMC images are Linux block-driver reads (not RPMB/OTP/eFuse or a
-    validated restore image)
+**A7R3 v3.10 (upstream, Windows 10/11)**:
+- single-session USB service mode (`054C:0BFF`→`054C:0336`, length-delimited Senser, skip `StopSenser` on exit)
+- read-only `preflight` (BusyBox v1.13.4, Linux 3.0.27_nl-rt106+), `emmc-info`, `sdm2-probe` (SDM2 `642800.1`, 30 entries/16 active user partitions), `backup-read`
+- two-pass 24 KiB BootROM dump (`two_pass_match=true`, `helper_removed=true`)
+- `mode="filecontrol"` two-pass full raw eMMC backup (1,962,934,272 B ×2, 217.20 s, ~18 MiB/s; both passes identical)
+- offline verification + 20 offline unit tests + 24 server self-checks
+- Pico inject + bare-metal fastboot brick→rescue loop (2026-11-29), 3 cross-reboot stability cycles PASS
+
+**A7R3A fw1.00 (this repo, 2026-12-10~11)**:
+- Pico pp16 self-proof (1-long-7-short 0x2007) → stage1 enum → stage2 → eMMC read/write/readback full chain
+- 15 user partitions restored; n6 head+FAT readback MATCH, n7/10/15 readback MATCH; retention samples MATCH
+- root cause = service-miswritten n2/n4; normal boot/screen/menu after restore
+- measured: charging bypass, power-on sampling window, large-transfer wedge (IN ~2×4KB/session), CLI transport replacing pyusb
+
+**Unvalidated / known boundaries**:
+- `mode="tmpfs"` chunk_kib=8192 short blocks + `umount EBUSY` (112 MiB RAM) → use `filecontrol`
+- **Service mode on A7R3A / non-v3.10 unvalidated**; `backup-write`/`a7r3_backup_files.py` on hardware, macOS/Linux hosts unvalidated
+- raw eMMC images are Linux block-driver reads (no RPMB/OTP/eFuse; not validated restore images)
 
 ## License
 
 SPDX-License-Identifier: GPL-3.0-or-later
 
-**Our own code** in this repository (the linux/ host tools and the parts of
-fastboot/ stage1+stage2+host+pico firmware and tools that we added or changed) is
-licensed under the **GNU GPLv3** (see [LICENSE](LICENSE)).
+Our **own code** (linux/ host tools; fastboot/ stage1+stage2+host+pico additions/modifications,
+incl. `cli_rescue.py` and the runbook) is **GNU GPLv3** ([LICENSE](LICENSE)).
 
-This repository is an A7R3 port of
-[dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)
-(**MIT**, Copyright (c) 2026 dino2048); the upstream MIT notice is retained in
+This repo is an A7R3 port + A7R3A rescue extension of
+[dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit) (**MIT**,
+Copyright (c) 2026 dino2048); upstream MIT retained in
 [licenses/MIT-zv-e10-toolkit.txt](licenses/MIT-zv-e10-toolkit.txt).
-Vendored third-party components keep their own licenses (see [NOTICE.md](NOTICE.md)):
-`linux/vendor/pmca` (MIT), `linux/win_driver/wdi-simple.exe` (LGPL-3.0, libwdi).
-The bare-metal fastboot code inherited from `DavidBuchanan314/ILCE-7M4-RE` has no
-clear upstream license statement — see [NOTICE.md](NOTICE.md) and
+Bundled third parties keep their licenses ([NOTICE.md](NOTICE.md)): `linux/vendor/pmca` (MIT),
+`linux/win_driver/wdi-simple.exe` (LGPL-3.0, libwdi). Bare-metal fastboot inherited from
+`DavidBuchanan314/ILCE-7M4-RE` has an unclear upstream notice; see [NOTICE.md](NOTICE.md) and
 [licenses/ILCE-7M4-RE-payloads-fastboot-LICENSE.txt](licenses/ILCE-7M4-RE-payloads-fastboot-LICENSE.txt).
 
 ## Acknowledgements
 
-- **[dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)** (MIT) —
-  the direct upstream of this repository: the `linux/` service-mode host tools and
-  the `fastboot/` two-stage bare-metal framework, Pico injector, ABI checks, sparse
-  tooling and documentation structure all come from that project. We re-adapted
-  them to the A7R3 BootROM entry, single-port DWC3, EMMC0, SDM2 16-partition layout
-  and Darwin keepalive parameters, then validated on real hardware.
-- **[nolan2628](https://github.com/nolan2628)**'s
-  [Sony-ZVE-10-Camtool](https://github.com/nolan2628/Sony-ZVE-10-Camtool) and
-  [ZVE10-Astra-Public](https://github.com/nolan2628/ZVE10-Astra-Public) —
-  the ZV-E10 USB service-mode and injection tooling ecosystem; their third-party
-  attribution list was also our cross-check source for these acknowledgements.
-- **[DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE)** —
-  origin of the BootROM stage1/stage2 DWC3 USB, SDHCI, register and I/O code
-  inherited through the upstream port chain, and of the `serialboot.pio` injector program.
-- **[cokeenet/zve10-qemu](https://github.com/cokeenet/zve10-qemu)** (MIT) —
-  UART boot protocol, partition map and hardware reference.
-- **[ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)** (MIT) —
-  USB/Senser transport and handshake (a minimal subset is vendored here).
-- **[pbatard/libwdi](https://github.com/pbatard/libwdi)** (LGPL-3.0) and
-  **[libusb-win32](https://github.com/mcuee/libusb-win32)** — temporary Windows driver binding.
-- **[earlephilhower/arduino-pico](https://github.com/earlephilhower/arduino-pico)** (LGPL-2.1) and
-  **[raspberrypi/pico-sdk](https://github.com/raspberrypi/pico-sdk)** (BSD-3-Clause) —
-  the Pico sender firmware build chain.
-- **Sony's official `ILCE-7RM3` GPL kernel source release** — the basis for offline
-  hardware-parameter cross-checks (not redistributed here; obtain it from Sony's
-  open-source release page).
+See [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md) (special thanks to guiding author dino2048). Upstream chain retained:
 
-Reference projects carried over from the upstream acknowledgement chain:
-[xyzhangxin/sony-a6700-powerful](https://github.com/xyzhangxin/sony-a6700-powerful) (GPL-3.0, Pico/CC method),
-[ma1co/OpenMemories-Platform](https://github.com/ma1co/OpenMemories-Platform) (MIT, BootROM base address),
-[YuuLuo/a7c2-service-preload](https://github.com/YuuLuo/a7c2-service-preload) and
-[leogenot/sony-a7iv-feature-research](https://github.com/leogenot/sony-a7iv-feature-research) (MIT, service-mode research).
+- **[dino2048/zv-e10-toolkit](https://github.com/dino2048/zv-e10-toolkit)** (MIT) — direct upstream; we adapted to A7R3 BootROM entry, single-port DWC3, EMMC0, SDM2 16 partitions, Darwin keepalive and field-validated, then extended rescue to A7R3A.
+- **[nolan2628](https://github.com/nolan2628)** Sony-ZVE-10-Camtool / ZVE10-Astra-Public — ZV-E10 ecosystem & credit cross-check.
+- **[DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE)** — original stage1/stage2 DWC3/SDHCI/registers and `serialboot.pio`.
+- **[cokeenet/zve10-qemu](https://github.com/cokeenet/zve10-qemu)** (MIT) — UART boot protocol / partition map / hardware reference.
+- **[ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE)** (MIT) — USB/Senser transport & handshake.
+- **[pbatard/libwdi](https://github.com/pbatard/libwdi)** (LGPL-3.0) & **[libusb-win32](https://github.com/mcuee/libusb-win32)** — Windows driver binding.
+- **[earlephilhower/arduino-pico](https://github.com/earlephilhower/arduino-pico)** (LGPL-2.1) & **[raspberrypi/pico-sdk](https://github.com/raspberrypi/pico-sdk)** (BSD-3-Clause) — Pico firmware build chain.
+- **Sony official `ILCE-7RM3` GPL kernel source** — offline parameter cross-checks (not redistributed).
 
-## Release scope (what is NOT published)
+Upstream chain also retained:
+[xyzhangxin/sony-a6700-powerful](https://github.com/xyzhangxin/sony-a6700-powerful) (GPL-3.0),
+[ma1co/OpenMemories-Platform](https://github.com/ma1co/OpenMemories-Platform) (MIT),
+[YuuLuo/a7c2-service-preload](https://github.com/YuuLuo/a7c2-service-preload),
+[leogenot/sony-a7iv-feature-research](https://github.com/leogenot/sony-a7iv-feature-research) (MIT).
 
-- `linux/session/`, `linux/backups/`: per-unit private backups (raw eMMC dumps,
-  boot0/boot1, calibration, settings, certificates). Local only, gitignored.
-- `ref/`: local reference material (Sony GPL kernel source, third-party tools,
-  intermediate Pico builds). Not redistributed.
-- All Sony firmware binaries/dumps (partition slices, `*.simg`, drill scratch).
-  Only our own compiled payloads (`fastboot/prebuilt/*.bin`, Pico `.uf2`) ship.
-- `offline-verification.json`, `*-backup-property.json`, logs: machine-specific.
+## Release scope (not published)
 
-The rescue workflow consumes a backup you create yourself with the linux/ route;
-no device images or Sony firmware are included in this repository.
+- `linux/session/`, `linux/backups/`: per-camera private backups (raw eMMC, boot0/1, calibration, settings, certs). Local only, gitignored.
+- `ref/`: local reference (Sony GPL source, third-party tools, Pico intermediates). Not redistributed.
+- All Sony firmware binaries/dumps (partition slices, `*.simg`, drill scratch). Only self-compiled payloads ship (`fastboot/prebuilt/*.bin`, Pico `.uf2`).
+- `offline-verification.json`, `*-backup-property.json`, logs: machine-bound.
+
+Rescue consumes **backups you made yourself via the linux/ route**; this repo contains no device images or Sony firmware.
