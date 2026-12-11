@@ -1,12 +1,13 @@
-# Sony A7R3 (ILCE-7RM3) Fastboot 工具（BootROM 注入启动）
+# Sony A7R3 / A7R3A (ILCE-7RM3 / ILCE-7RM3A) Fastboot 工具（BootROM 注入启动）
 
 **简体中文** | [English](README.en.md) · [项目首页](../README.md)
 
-本目录为 **Sony A7R3（`ILCE-7RM3`，固件 v3.10 / `37113_08.2019110603`）** 移植的两级裸机 **fastboot 工具**。
+本目录为 **Sony A7R3（`ILCE-7RM3`，v3.10）与 A7R3A（`ILCE-7RM3A`，fw1.00）** 的两级裸机 **fastboot 工具**。
 
 > [!IMPORTANT]
-> **验证状态（2026-11-29 实机闭环）**：已在 A7R3 v3.10 实机完成 Pico BootROM 注入自证（1长7短 0x2007）→ stage1 USB 枚举（`18d1:4ee0`/`A7R3-fastboot`）→ stage2 eMMC 只读诊断 → 分区写+回读校验 → **nflasha7 造砖→救砖闭环**→正常开机；3 轮跨重启原样回写稳定性循环全 PASS。
-> 注入必须用 **push-pull pp16 固件 + Multi 口专用串口脚 + `--record-gap 0.0144`**；详见 [bringup 全记录](docs/bringup.md)。
+> **验证状态**：上游 2026-11-29 已在 **A7R3 v3.10** 实机完成 Pico BootROM 注入自证（1长7短 0x2007）→ stage1 USB 枚举（`18d1:4ee0`/`A7R3-fastboot`）→ stage2 eMMC 只读诊断 → 分区写+回读校验 → **nflasha7 造砖→救砖闭环**→正常开机；3 轮跨重启原样回写稳定性循环全 PASS。
+> 本仓库 2026-12-11 另在 **A7R3A fw1.00（`37161_01.2021032401`）** 实机救砖成功（根因=送修写错 n2/n4；恢复 15 分区），操作要点见 [救砖 Runbook](docs/rescue-runbook.md)。
+> 注入必须用 **push-pull pp16 固件 + Multi 口专用串口脚**；记录间隔/上电窗口/充电绕过等实测要点见 Runbook 与 [bringup 全记录](docs/bringup.md)。
 > 所有 A7R3 硬件参数（BootROM `0xFFFF0D0A`、单端口 `USB3/OTG/DWC3` `0x010D0077=2`、`EMMC0 0xF0304000`、`SDM2` 16 分区、`Darwin SIO3/GPIO5/AUX5+0x44`、`READ_ADDR=0x20000800`）均已在离线阶段依据 A7R3 BootROM 转储、`nflashaB0`、`nflasha2/BACKUP.BIN`、`VMLINUX.BIN`、`nflasha15/CUsbSvc` 与 Sony 官方 `ILCE-7RM3` GPL 内核源码逐一核对，并经实机复核。
 
 ## 主要用途

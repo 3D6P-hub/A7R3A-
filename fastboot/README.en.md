@@ -1,12 +1,13 @@
-# Sony A7R3 (ILCE-7RM3) Fastboot Toolkit (BootROM Bootstrap)
+# Sony A7R3 / A7R3A (ILCE-7RM3 / ILCE-7RM3A) Fastboot Toolkit (BootROM Bootstrap)
 
 **English** | [简体中文](README.md) · [Project home](../README.en.md)
 
-Port of the CXD90045 two-stage bare-metal fastboot toolkit for the **Sony A7R3 (`ILCE-7RM3`, firmware v3.10 / `37113_08.2019110603`)**.
+CXD90045 two-stage bare-metal fastboot toolkit for the **Sony A7R3 (`ILCE-7RM3`, v3.10) and A7R3A (`ILCE-7RM3A`, fw1.00)**.
 
 > [!IMPORTANT]
-> **Validation status (2026-11-29, real hardware closed loop)**: on an A7R3 v3.10 we completed Pico BootROM injection self-proof (1 long + 7 short, `0x2007`) → stage1 USB enumeration (`18d1:4ee0` / `A7R3-fastboot`) → stage2 read-only eMMC diagnostics → partition write + readback verification → **nflasha7 brick → rescue closed loop** → normal boot. Three cross-reboot write/readback stability cycles all PASS.
-> Injection requires the **push-pull pp16 firmware + the Multi-port dedicated serial pins + `--record-gap 0.0144`**; see the [full bring-up record](docs/bringup.md) (Chinese).
+> **Validation status**: upstream 2026-11-29 closed loop on **A7R3 v3.10** (self-proof `0x2007` → stage1 `18d1:4ee0` → stage2 eMMC diagnostics → write+readback → nflasha7 brick→rescue → normal boot; 3 stability cycles PASS).
+> This repo additionally field-rescued an **A7R3A fw1.00 (`37161_01.2021032401`)** on 2026-12-11 (root cause: service-miswritten n2/n4; 15 partitions restored); see the [rescue runbook](docs/rescue-runbook.en.md).
+> Injection requires the **push-pull pp16 firmware + Multi-port dedicated serial pins**; record-gap / power-on window / charging-bypass field notes are in the runbook and the [full bring-up record](docs/bringup.md) (Chinese).
 > All A7R3 hardware parameters (`BootROM 0xFFFF0D0A`, single-port `USB3/OTG/DWC3` `0x010D0077=2`, `EMMC0 0xF0304000`, `SDM2` 16 partitions, `Darwin SIO3/GPIO5/AUX5+0x44`, `READ_ADDR=0x20000800`) were cross-checked offline against the A7R3 BootROM dump, `nflashaB0`, `nflasha2/BACKUP.BIN`, `VMLINUX.BIN`, `nflasha15/CUsbSvc` and Sony's official `ILCE-7RM3` GPL kernel source, then re-confirmed on hardware.
 
 ## What it is for

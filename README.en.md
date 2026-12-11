@@ -1,12 +1,20 @@
-# Sony A7R3 (ILCE-7RM3 v3.10) Service-Mode Toolkit
+# Sony A7R3 / A7R3A (ILCE-7RM3 / ILCE-7RM3A) Service-Mode & Rescue Toolkit
 
 **English** | [简体中文](README.md)
 
-Standalone USB Service Mode (`Senser`) toolkit for the Sony A7R3 (`ILCE-7RM3`,
-firmware `37113_08.2019110603`), covering preflight diagnostics, eMMC layout
-and SDM2 inspection, guarded Backup property reads/writes, two-pass BootROM
-extraction, two-pass full raw eMMC backup, and offline verification — without
-requiring a Pico hardware injector.
+Standalone USB Service Mode (`Senser`) and BootROM rescue toolkit for the Sony
+A7R3 (`ILCE-7RM3`) and A7R3A (`ILCE-7RM3A`), covering preflight diagnostics, eMMC
+layout and SDM2 inspection, guarded Backup property reads/writes, two-pass
+BootROM extraction, two-pass full raw eMMC backup, offline verification, and
+Pico-injection rescue — **the service-mode route needs no Pico injector**.
+
+**Model / firmware validation matrix**:
+- Service mode (`linux/`): upstream-validated on **A7R3 v3.10 (`37113_08.2019110603`)**.
+- Rescue (`fastboot/`): upstream brick→rescue closed loop on **A7R3 v3.10**; this
+  repo additionally field-rescued an **A7R3A fw1.00 (`37161_01.2021032401`)**
+  (including root-causing and restoring service-miswritten n2/n4), see the
+  [rescue runbook](fastboot/docs/rescue-runbook.en.md). **Service mode on
+  A7R3A / non-v3.10 is unvalidated.**
 
 **Rescue route**: `fastboot/` adds Pico BootROM serial injection → bare-metal
 stage1/stage2 fastboot for partition readback and restore, validated on a real

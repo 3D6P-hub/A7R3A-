@@ -1,10 +1,17 @@
-# Sony A7R3（ILCE-7RM3 v3.10）服务模式工具包
+# Sony A7R3 / A7R3A（ILCE-7RM3 / ILCE-7RM3A）服务模式与救砖工具包
 
 **简体中文** | [English](README.en.md)
 
-面向 **Sony A7R3（`ILCE-7RM3`，固件 `37113_08.2019110603`）** 的独立 USB 服务模式（`Senser`）工具包：
-预检诊断、eMMC 布局与 SDM2 检查、受门禁保护的 Backup 属性读写、两遍 BootROM 提取、
-两遍完整 raw eMMC 备份，以及离线校验——**不需要 Pico 硬件注入器**。
+面向 **Sony A7R3（`ILCE-7RM3`）与 A7R3A（`ILCE-7RM3A`）** 的独立 USB 服务模式（`Senser`）
+与 BootROM 救砖工具包：预检诊断、eMMC 布局与 SDM2 检查、受门禁保护的 Backup 属性读写、
+两遍 BootROM 提取、两遍完整 raw eMMC 备份、离线校验，以及 Pico 注入救砖——
+**服务模式路线不需要 Pico 硬件注入器**。
+
+**机型/固件验证矩阵**：
+- 服务模式（`linux/`）：上游已在 **A7R3 v3.10（`37113_08.2019110603`）** 实机验证。
+- 救砖（`fastboot/`）：上游已在 **A7R3 v3.10** 完成造砖→救砖闭环；本仓库另在
+  **A7R3A fw1.00（`37161_01.2021032401`）** 实机完成救砖（含送修写错 n2/n4 的根因定位与恢复），
+  见 [救砖 Runbook](fastboot/docs/rescue-runbook.md)。**A7R3A/非 v3.10 的服务模式路线未验证。**
 
 **救砖路线**：`fastboot/` 提供 Pico BootROM 串口注入 → 裸机 stage1/stage2 fastboot，
 用于分区回读与恢复，已在 ILCE-7RM3 v3.10 实机完成**造砖→救砖闭环**
