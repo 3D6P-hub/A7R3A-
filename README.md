@@ -22,6 +22,7 @@
 开发与验证规则见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 > 只在你自己拥有或获机主授权维修的相机上使用。本项目与 Sony 无隶属关系，也未获其背书。
+> 上游与指导作者致谢见 [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md)。
 
 ## 目录结构
 

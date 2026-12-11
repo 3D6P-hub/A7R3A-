@@ -29,6 +29,7 @@ Development and validation rules: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 > Use only on cameras you own or are authorized to service. This project is not
 > affiliated with or endorsed by Sony.
+> Upstream and guiding-author credits: [ACKNOWLEDGEMENTS.md](ACKNOWLEDGEMENTS.md).
 
 ## Layout
 
