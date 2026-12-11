@@ -94,6 +94,8 @@ wait for access LED off, unplug USB, remove battery ~30 s.
 
 ## Rescue workflow (fastboot; A7R3 v3.10 upstream / A7R3A this repo)
 
+**Step-by-step field tutorial (Chinese): [rescue-tutorial.md](fastboot/docs/rescue-tutorial.md).**
+
 ```powershell
 cd fastboot
 # 1. inject stage1 (switch ON; retry + OFF->ON to align power-on window when intermittent)

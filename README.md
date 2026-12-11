@@ -93,6 +93,8 @@ python -B .\host\a7r3_terminal_server.py --owner-authorized-exec --session-dir s
 
 ## 救砖工作流（fastboot；A7R3 v3.10 上游 / A7R3A 本仓库实机）
 
+**新手照做版：[救砖实操教程](fastboot/docs/rescue-tutorial.md)**（阶段 0–6 + 坑速查）。
+
 ```powershell
 cd fastboot
 # 1. 注入 stage1（开关 ON；间歇时重试 + 开关 OFF->ON 对齐上电窗口）

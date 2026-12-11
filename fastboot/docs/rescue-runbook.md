@@ -2,7 +2,7 @@
 
 > 配套工具：[`host/cli_rescue.py`](../host/cli_rescue.py)（CLI/AdbWinApi 传输）、
 > [`pico/inject_payload.py`](../pico/inject_payload.py)、[`host/restore_rescue.py`](../host/restore_rescue.py)。
-> 本文记录 2026-12-10~11 实机救砖中验证/排除的操作要点。**只在你拥有或获授权维修的相机上使用。**
+> 新手照做版：[救砖实操教程](rescue-tutorial.md)。本文记录 2026-12-10~11 实机救砖中验证/排除的操作要点。**只在你拥有或获授权维修的相机上使用。**
 
 ## 0. 红线（不可违反）
 - 只写**确诊损坏**且**持有备份**的分区；写后尽量回读验证。
